@@ -1,6 +1,7 @@
 {
  "name": "Inventory Tracker",
  "short_name": "Inventory",
+ "description": "Simple inventory monitoring: track stock movements and customer deliveries against beginning inventory, with daily, weekly and monthly reports.",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
