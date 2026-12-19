@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#1f3a31"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>Inventory Tracker</title>
+<meta name="claude:search" content="A simple inventory monitoring tool. Add items with beginning stock, log customer deliveries, stock received, returns and losses, and see stock on hand. Includes daily, weekly and monthly reports with opening, in, out and closing balances. Similar to a stock ledger or stock card.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#27453b;--card:rgba(12,28,22,.55);--tx:#efe6d2;--mu:#b9b49f;--bd:rgba(214,150,80,.35);--ac:#d38b45;--ok:#9fe0b0;--no:#ff9c82;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;color:var(--tx);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#27453b url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .7 0 0 0 0 .85 0 0 0 0 .75 .5 0 0 0 -.14'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+main{max-width:900px;margin:0 auto;padding:12px}
+.hd{display:flex;align-items:center;gap:12px;margin:6px 0 14px}.lg{width:54px;height:54px;flex:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))}
+h1{font:700 21px/1.15 Georgia,"Times New Roman",serif;letter-spacing:.16em;margin:0;color:#4d7867;text-shadow:0 -1px 1px rgba(0,0,0,.6),0 1px 1px rgba(255,255,255,.14)}
+h2{font:600 16px Georgia,serif;letter-spacing:.04em;margin:0 0 8px;color:#e9b878}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tabs button{flex:1;padding:10px 4px;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:8px;font-weight:600}
+.tabs button.on,.btn{background:linear-gradient(135deg,#f0b568,#c97a34 55%,#e2a255);color:#1c2e27;border-color:transparent}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px;margin-bottom:12px;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:8px}
+label{font-size:12px;color:var(--mu);display:block;margin-bottom:2px}
+input,select,textarea,button{font:inherit;color:var(--tx)}
+input,select,textarea{width:100%;padding:8px;border:1px solid var(--bd);border-radius:8px;background:rgba(0,0,0,.28)}
+option{background:#1f3a31}
+.btn{padding:9px 14px;border:0;border-radius:8px;font-weight:600}
+.btn.s{background:transparent;color:#e9b878;border:1px solid #c97a34}
+.x{background:none;border:0;color:var(--no);font-size:16px;padding:2px 6px}
+.sc{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:7px 6px;border-bottom:1px solid rgba(214,150,80,.2);text-align:left;white-space:nowrap}
+th{color:#e0b07a;font-size:12px;font-weight:600}
+td.n,th.n{text-align:right}
+.in{color:var(--ok)}.out{color:var(--no)}
+.msg{color:var(--no);font-size:13px;min-height:18px}
+.mu{color:var(--mu);font-size:13px}
+.low{background:rgba(255,120,90,.14)}
+</style>
+</head>
+<body>
+<main>
+<header class="hd"><svg class="lg" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="cg" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="rgb(247, 196, 128)"/><stop offset="0.35" stop-color="rgb(226, 148, 72)"/><stop offset="0.6" stop-color="rgb(150, 70, 25)"/><stop offset="0.8" stop-color="rgb(214, 128, 58)"/><stop offset="1" stop-color="rgb(120, 52, 18)"/></linearGradient></defs><path d="M0,0 H100 V5 C84,5 68,12 59,32 C52,48 47,56 47,62 C46,80 52,93 65,94 C82,92 96,76 100,60 V100 H0 L13.8,89.6 C25,78 38,66 45,57.5 C50,50 53,30 53.8,16 C54,8 46,5 34,6 C18,7 8,28 0,41 Z" fill="url(#cg)"/></svg><h1>INVENTORY TRACKER</h1></header>
+<div class="tabs" id="tabs"></div>
+<div id="v"></div>
+</main>
+<script>
+(function(){
+var KEY='inv-tracker-v1',S={items:[],tx:[]},tab='stock',mem=null;
+var TYPES={del:['Customer delivery',-1],rec:['Stock received',1],ret:['Customer return',1],loss:['Damaged / loss',-1]};
+try{var r=localStorage.getItem(KEY);if(r)S=JSON.parse(r)}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+var $=function(i){return document.getElementById(i)};
+var esc=function(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+var uid=function(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)};
+function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+var today=iso(new Date());
+function sg(t){return TYPES[t.type][1]*t.qty}
+function onHand(id,before){var it=S.items.find(function(i){return i.id===id});var b=it?+it.begin:0;S.tx.forEach(function(t){if(t.item===id&&(!before||t.date<before))b+=sg(t)});return b}
+function name(id){var it=S.items.find(function(i){return i.id===id});return it?it.name:'(deleted)'}
+function unit(id){var it=S.items.find(function(i){return i.id===id});return it?it.unit:''}
+function range(kind,d){var p=d.split('-'),x=new Date(+p[0],+p[1]-1,+p[2]),a,b;
+ if(kind==='day'){a=b=x}else if(kind==='week'){var w=(x.getDay()+6)%7;a=new Date(x);a.setDate(x.getDate()-w);b=new Date(a);b.setDate(a.getDate()+6)}
+ else{a=new Date(x.getFullYear(),x.getMonth(),1);b=new Date(x.getFullYear(),x.getMonth()+1,0)}
+ return[iso(a),iso(b)]}
+function tabs(){$('tabs').innerHTML=[['stock','Stock'],['move','Movements'],['rep','Reports']].map(function(t){return'<button class="'+(tab===t[0]?'on':'')+'" data-t="'+t[0]+'">'+t[1]+'</button>'}).join('');
+ $('tabs').querySelectorAll('button').forEach(function(b){b.onclick=function(){tab=b.dataset.t;render()}})}
+function render(){tabs();({stock:vStock,move:vMove,rep:vRep})[tab]()}
+
+function vStock(){
+ var h='<div class="card"><h2>Add item</h2><div class="row"><div><label>Item name</label><input id="n"></div><div><label>Unit (pcs, box…)</label><input id="u" value="pcs"></div><div><label>Beginning inventory</label><input id="b" type="number" min="0" step="any" value="0"></div></div><button class="btn" id="add">Add item</button> <span class="msg" id="m"></span></div>';
+ h+='<div class="card"><h2>Stock on hand</h2><div class="sc"><table><tr><th>Item</th><th class="n">Beginning</th><th class="n">Delivered</th><th class="n">Other in/out</th><th class="n">On hand</th><th></th></tr>';
+ if(!S.items.length)h+='<tr><td colspan="6" class="mu">No items yet. Add your first item above.</td></tr>';
+ S.items.forEach(function(it){var d=0,o=0;S.tx.forEach(function(t){if(t.item===it.id){if(t.type==='del')d+=t.qty;else o+=sg(t)}});var oh=onHand(it.id);
+  h+='<tr class="'+(oh<=0?'low':'')+'"><td>'+esc(it.name)+' <span class="mu">('+esc(it.unit)+')</span></td><td class="n"><input type="number" step="any" value="'+it.begin+'" data-b="'+it.id+'" style="width:80px;text-align:right"></td><td class="n out">'+d+'</td><td class="n">'+(o>0?'+':'')+o+'</td><td class="n"><b>'+oh+'</b></td><td><button class="x" data-d="'+it.id+'" title="Delete item">✕</button></td></tr>'});
+ h+='</table></div><p class="mu">On hand = beginning + received + returns − deliveries − losses. Items with zero or negative stock are highlighted.</p></div>';
+ h+=backup();
+ $('v').innerHTML=h;
+ $('add').onclick=function(){var n=$('n').value.trim();if(!n){$('m').textContent='Enter an item name.';return}
+  if(S.items.some(function(i){return i.name.toLowerCase()===n.toLowerCase()})){$('m').textContent='That item already exists.';return}
+  S.items.push({id:uid(),name:n,unit:$('u').value.trim()||'pcs',begin:+$('b').value||0});save();render()};
+ $('v').querySelectorAll('[data-b]').forEach(function(i){i.onchange=function(){var it=S.items.find(function(x){return x.id===i.dataset.b});it.begin=+i.value||0;save();render()}});
+ $('v').querySelectorAll('[data-d]').forEach(function(b){b.onclick=function(){var id=b.dataset.d;if(S.tx.some(function(t){return t.item===id})){alert2('Cannot delete: this item has movements. Delete its movements first.');return}S.items=S.items.filter(function(i){return i.id!==id});save();render()}});
+ bk()}
+function alert2(t){var m=$('m');if(m)m.textContent=t}
+function backup(){return'<div class="card"><h2>Backup</h2><p class="mu">Data is saved in this browser only. Copy the backup text to keep it safe or move it to another device.</p><button class="btn s" id="bk">Show backup</button> <button class="btn s" id="rs">Restore from text</button><textarea id="bt" rows="4" style="margin-top:8px;display:none"></textarea></div>'}
+function bk(){$('bk').onclick=function(){var t=$('bt');t.style.display='block';t.value=JSON.stringify(S);t.select()};
+ $('rs').onclick=function(){var t=$('bt');if(t.style.display==='none'){t.style.display='block';t.value='';t.placeholder='Paste backup text here, then tap Restore again';return}
+  try{var o=JSON.parse(t.value);if(!o.items||!o.tx)throw 0;S=o;save();render()}catch(e){t.value='';t.placeholder='That text is not a valid backup.'}}}
+
+function vMove(){
+ var opts=S.items.map(function(i){return'<option value="'+i.id+'">'+esc(i.name)+'</option>'}).join('');
+ var h='<div class="card"><h2>Log a movement</h2><div class="row"><div><label>Date</label><input id="d" type="date" value="'+today+'"></div><div><label>Item</label><select id="i">'+opts+'</select></div><div><label>Type</label><select id="t">'+Object.keys(TYPES).map(function(k){return'<option value="'+k+'">'+TYPES[k][0]+'</option>'}).join('')+'</select></div><div><label>Quantity</label><input id="q" type="number" min="0" step="any"></div></div><div class="row"><div><label>Customer / supplier</label><input id="p"></div><div><label>Reference (DR/invoice no.)</label><input id="r"></div></div><button class="btn" id="go">Save movement</button> <span class="msg" id="m"></span></div>';
+ h+='<div class="card"><h2>History</h2><input id="f" placeholder="Filter by item, customer or reference" style="margin-bottom:8px"><div class="sc" id="hl"></div></div>';
+ $('v').innerHTML=h;
+ $('go').onclick=function(){var q=+$('q').value,id=$('i').value,ty=$('t').value;
+  if(!id){$('m').textContent='Add an item first.';return}
+  if(!(q>0)){$('m').textContent='Enter a quantity above zero.';return}
+  if(TYPES[ty][1]<0&&q>onHand(id)){$('m').textContent='Not enough stock. On hand: '+onHand(id)+'.';return}
+  S.tx.push({id:uid(),date:$('d').value||today,item:id,type:ty,qty:q,party:$('p').value.trim(),ref:$('r').value.trim()});save();vMove()};
+ function list(){var f=$('f').value.toLowerCase();var rows=S.tx.slice().sort(function(a,b){return b.date.localeCompare(a.date)||0}).filter(function(t){return!f||(name(t.item)+' '+t.party+' '+t.ref).toLowerCase().indexOf(f)>-1});
+  var x='<table><tr><th>Date</th><th>Item</th><th>Type</th><th class="n">Qty</th><th>Customer / supplier</th><th>Ref</th><th></th></tr>';
+  if(!rows.length)x+='<tr><td colspan="7" class="mu">No movements yet.</td></tr>';
+  rows.forEach(function(t){var s=TYPES[t.type][1];x+='<tr><td>'+t.date+'</td><td>'+esc(name(t.item))+'</td><td>'+TYPES[t.type][0]+'</td><td class="n '+(s>0?'in':'out')+'">'+(s>0?'+':'−')+t.qty+'</td><td>'+esc(t.party)+'</td><td>'+esc(t.ref)+'</td><td><button class="x" data-x="'+t.id+'" title="Delete">✕</button></td></tr>'});
+  $('hl').innerHTML=x+'</table>';
+  $('hl').querySelectorAll('[data-x]').forEach(function(b){b.onclick=function(){S.tx=S.tx.filter(function(t){return t.id!==b.dataset.x});save();list()}})}
+ $('f').oninput=list;list()}
+
+var RK='day',RD=today,SF='';
+function vRep(){
+ var r=range(RK,RD),a=r[0],b=r[1];
+ var h='<div class="card"><h2>Stock on hand (as of today)</h2><input id="sf" placeholder="Search item" style="margin-bottom:8px" value="'+esc(SF)+'"><div class="sc" id="sl"></div></div><div class="card"><h2>Period report</h2><div class="row"><div><label>Period</label><select id="k"><option value="day">Daily</option><option value="week">Weekly (Mon–Sun)</option><option value="month">Monthly</option></select></div><div><label>Pick a date in the period</label><input id="d" type="date" value="'+RD+'"></div></div><p class="mu">'+(a===b?a:a+' to '+b)+'</p>';
+ var tot={o:0,i:0,d:0,c:0},csv='Item,Unit,Opening,Received,Returns,Delivered,Loss,Closing\n';
+ h+='<div class="sc"><table><tr><th>Item</th><th class="n">Opening</th><th class="n">Received</th><th class="n">Returns</th><th class="n">Delivered</th><th class="n">Loss</th><th class="n">Closing</th></tr>';
+ if(!S.items.length)h+='<tr><td colspan="7" class="mu">No items yet.</td></tr>';
+ var cust={};
+ S.items.forEach(function(it){var op=onHand(it.id,a),m={rec:0,ret:0,del:0,loss:0};
+  S.tx.forEach(function(t){if(t.item===it.id&&t.date>=a&&t.date<=b){m[t.type]+=t.qty;if(t.type==='del'){var k=t.party||'(no customer)';cust[k]=cust[k]||{};cust[k][it.name]=(cust[k][it.name]||0)+t.qty}}});
+  var cl=op+m.rec+m.ret-m.del-m.loss;
+  h+='<tr><td>'+esc(it.name)+'</td><td class="n">'+op+'</td><td class="n in">'+m.rec+'</td><td class="n in">'+m.ret+'</td><td class="n out">'+m.del+'</td><td class="n out">'+m.loss+'</td><td class="n"><b>'+cl+'</b></td></tr>';
+  csv+='"'+it.name.replace(/"/g,'""')+'",'+it.unit+','+[op,m.rec,m.ret,m.del,m.loss,cl].join(',')+'\n'});
+ h+='</table></div></div>';
+ h+='<div class="card"><h2>Deliveries by customer</h2><div class="sc"><table><tr><th>Customer</th><th>Items delivered</th></tr>';
+ var ks=Object.keys(cust);if(!ks.length)h+='<tr><td colspan="2" class="mu">No deliveries in this period.</td></tr>';
+ ks.sort().forEach(function(k){h+='<tr><td>'+esc(k)+'</td><td>'+Object.keys(cust[k]).map(function(n){return esc(n)+': <b>'+cust[k][n]+'</b>'}).join(', ')+'</td></tr>'});
+ h+='</table></div></div><div class="card"><button class="btn s" id="csv">Show CSV to copy</button><textarea id="ct" rows="5" style="margin-top:8px;display:none"></textarea></div>';
+ $('v').innerHTML=h;$('k').value=RK;
+ function sl(){var f=SF.toLowerCase(),n=0,x='<table><tr><th>Item</th><th class="n">Beginning</th><th class="n">Sold</th><th class="n">Other in/out</th><th class="n">Available</th></tr>';S.items.forEach(function(it){if(f&&it.name.toLowerCase().indexOf(f)<0)return;n++;var d=0,o=0;S.tx.forEach(function(t){if(t.item===it.id){if(t.type==='del')d+=t.qty;else o+=sg(t)}});var oh=onHand(it.id);x+='<tr class="'+(oh<=0?'low':'')+'"><td>'+esc(it.name)+' <span class="mu">('+esc(it.unit)+')</span></td><td class="n">'+it.begin+'</td><td class="n out">'+d+'</td><td class="n">'+(o>0?'+':'')+o+'</td><td class="n"><b>'+oh+'</b></td></tr>'});if(!n)x+='<tr><td colspan="5" class="mu">No matching items.</td></tr>';$('sl').innerHTML=x+'</table>'}
+ $('sf').oninput=function(){SF=$('sf').value;sl()};sl();
+ $('k').onchange=function(){RK=$('k').value;vRep()};$('d').onchange=function(){RD=$('d').value||today;vRep()};
+ $('csv').onclick=function(){var t=$('ct'),c2=csv+'\nStock on hand (as of '+today+')\nItem,Unit,Beginning,Sold,Other in/out,Available\n';S.items.forEach(function(it){var d=0,o=0;S.tx.forEach(function(x){if(x.item===it.id){if(x.type==='del')d+=x.qty;else o+=sg(x)}});c2+='"'+it.name.replace(/"/g,'""')+'",'+it.unit+','+[it.begin,d,o,onHand(it.id)].join(',')+'\n'});t.style.display='block';t.value=c2;t.select()}}
+render();
+})();
+</script>
+<script>if('serviceWorker' in navigator)window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})</script>
+</body>
+</html>
